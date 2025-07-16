@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  # api:
+  #   build: .
+  #   ports:
+  #     - "8080:8080"
+  #   depends_on:
+  #     - db
+  #   environment:
+  #     - DB_HOST=db
+  #     - DB_PORT=5432
+  #     - DB_USER=calart_user
+  #     - DB_PASSWORD=calart_password
+  #     - DB_NAME=calart
+  db:
+    image: postgis/postgis:15-3.3
+    environment:
+      POSTGRES_USER: calart_user
+      POSTGRES_PASSWORD: calart_password
+      POSTGRES_DB: calart
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+volumes:
+  db_data:

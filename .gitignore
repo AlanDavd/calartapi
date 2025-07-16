@@ -1,0 +1,14 @@
+# Binaries
+/calartapi
+
+# Build
+/build/
+
+# Dependency directories
+/vendor/
+
+# OS files
+.DS_Store
+
+# Docker
+/db_data/ 
