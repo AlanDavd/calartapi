@@ -60,7 +60,8 @@ func main() {
 	reportService := application.NewReportService(reportRepo, dogRepo, userRepo, multiNotifier)
 
 	log.Println("Loading handlers")
-	dogHandler := handlers.NewDogHandler(dogRepo)
+	imageService := application.NewImageService(config)
+	dogHandler := handlers.NewDogHandler(dogRepo, imageService)
 	userHandler := handlers.NewUserHandler(userRepo)
 	reportHandler := handlers.NewReportHandler(reportService)
 
@@ -78,6 +79,15 @@ func main() {
 	router.GET("/", func(c *gin.Context) {
 		c.String(http.StatusOK, "Welcome Gin Server")
 	})
+	router.GET("/images/:filename", func(c *gin.Context) {
+		filename := c.Param("filename")
+		err := imageService.ServeImage(c.Writer, c.Request, filename)
+		if err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "image not found"})
+			return
+		}
+	})
+
 	dogHandler.RegisterRoutes(router)
 	userHandler.RegisterRoutes(router)
 	reportHandler.RegisterRoutes(router)

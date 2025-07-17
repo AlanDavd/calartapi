@@ -14,6 +14,10 @@ type Config interface {
 	PostgreSQLPort() int
 	PostgreSQLSSLMode() string
 	MigrationsAction() string
+	// Image Storage
+	ImageStoragePath() string
+	MaxImageSize() int64
+	AllowedImageTypes() []string
 }
 
 type config struct {
@@ -27,6 +31,10 @@ type config struct {
 	postgreSQLPort     int
 	postgreSQLSSLMode  string
 	migrationsAction   string
+	// Image Storage
+	imageStoragePath  string
+	maxImageSize      int64
+	allowedImageTypes []string
 }
 
 func LoadConfigFlags() Config {
@@ -42,6 +50,10 @@ func LoadConfigFlags() Config {
 	postgreSQLSSLMode := flag.String("db_ssl_mode", "disable", "PostgreSQL database SSL mode")
 	migrationsAction := flag.String("migrations_action", "migrate", "Driver action to be performed: migrate-rollback")
 
+	// Image Storage
+	imageStoragePath := flag.String("image_storage_path", "./media", "Path to store uploaded images")
+	maxImageSize := flag.Int64("max_image_size", 10*1024*1024, "Maximum image size in bytes (default: 10MB)")
+
 	flag.Parse()
 	return &config{
 		serverAddrs:        *serverAddrs,
@@ -53,6 +65,9 @@ func LoadConfigFlags() Config {
 		postgreSQLPort:     *postgreSQLPort,
 		postgreSQLSSLMode:  *postgreSQLSSLMode,
 		migrationsAction:   *migrationsAction,
+		imageStoragePath:   *imageStoragePath,
+		maxImageSize:       *maxImageSize,
+		allowedImageTypes:  []string{"image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp"},
 	}
 }
 
@@ -90,4 +105,16 @@ func (c *config) PostgreSQLSSLMode() string {
 
 func (c *config) MigrationsAction() string {
 	return c.migrationsAction
+}
+
+func (c *config) ImageStoragePath() string {
+	return c.imageStoragePath
+}
+
+func (c *config) MaxImageSize() int64 {
+	return c.maxImageSize
+}
+
+func (c *config) AllowedImageTypes() []string {
+	return c.allowedImageTypes
 }

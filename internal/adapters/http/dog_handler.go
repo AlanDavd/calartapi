@@ -1,6 +1,7 @@
 package http
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -11,11 +12,12 @@ import (
 )
 
 type dogHandler struct {
-	repo ports.DogRepository
+	repo         ports.DogRepository
+	imageService ports.ImageRepository
 }
 
-func NewDogHandler(repo ports.DogRepository) *dogHandler {
-	return &dogHandler{repo: repo}
+func NewDogHandler(repo ports.DogRepository, imageService ports.ImageRepository) *dogHandler {
+	return &dogHandler{repo: repo, imageService: imageService}
 }
 
 func (h *dogHandler) RegisterRoutes(r *gin.Engine) {
@@ -24,25 +26,32 @@ func (h *dogHandler) RegisterRoutes(r *gin.Engine) {
 }
 
 func (h *dogHandler) CreateDog(c *gin.Context) {
-	var req struct {
-		Name        string `json:"name"`
-		Breed       string `json:"breed"`
-		Description string `json:"description"`
-		PhotoURL    string `json:"photo_url"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-	if req.Name == "" || req.Breed == "" || req.Description == "" { // || req.PhotoURL == ""
+	name := c.PostForm("name")
+	breed := c.PostForm("breed")
+	description := c.PostForm("description")
+
+	if name == "" || breed == "" || description == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "all fields are required"})
 		return
 	}
+
+	file, err := c.FormFile("photo")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "photo is required"})
+		return
+	}
+
+	filename, err := h.imageService.UploadImage(file)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
 	dog := &domain.Dog{
-		Name:        req.Name,
-		Breed:       req.Breed,
-		Description: req.Description,
-		PhotoURL:    "test.png",
+		Name:        name,
+		Breed:       breed,
+		Description: description,
+		PhotoURL:    filename,
 	}
 	createdDog, err := h.repo.Save(c.Request.Context(), dog)
 	if err != nil {
@@ -68,5 +77,17 @@ func (h *dogHandler) FindByID(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	dog.PhotoURL = h.buildFullURL(c, dog.PhotoURL)
 	c.JSON(http.StatusOK, dog)
+}
+
+func (h *dogHandler) buildFullURL(c *gin.Context, filename string) string {
+	scheme := "http"
+	if c.Request.TLS != nil {
+		scheme = "https"
+	}
+	host := c.Request.Host
+	photoURL := fmt.Sprintf("%s://%s/images/%s", scheme, host, filename)
+
+	return photoURL
 }
