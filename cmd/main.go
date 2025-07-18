@@ -63,7 +63,7 @@ func main() {
 	imageService := application.NewImageService(config)
 	dogHandler := handlers.NewDogHandler(dogRepo, imageService)
 	userHandler := handlers.NewUserHandler(userRepo)
-	reportHandler := handlers.NewReportHandler(reportService)
+	reportHandler := handlers.NewReportHandler(reportService, reportRepo)
 
 	router := gin.New()
 	router.Use(gin.Recovery())

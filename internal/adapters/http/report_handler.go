@@ -10,18 +10,24 @@ import (
 
 	"github.com/alandavd/calart/calartapi/internal/application"
 	"github.com/alandavd/calart/calartapi/internal/domain"
+	"github.com/alandavd/calart/calartapi/internal/ports"
 )
 
 type reportHandler struct {
 	service application.ReportService
+	repo    ports.ReportRepository
 }
 
-func NewReportHandler(service application.ReportService) *reportHandler {
-	return &reportHandler{service: service}
+func NewReportHandler(service application.ReportService, repo ports.ReportRepository) *reportHandler {
+	return &reportHandler{
+		service: service,
+		repo:    repo,
+	}
 }
 
 func (h *reportHandler) RegisterRoutes(r *gin.Engine) {
 	r.POST("/reports", h.CreateReport)
+	r.GET("/reports/:id", h.FindByID)
 	r.GET("/reports", h.GetNearbyReports)
 }
 
@@ -73,4 +79,23 @@ func (h *reportHandler) GetNearbyReports(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, reports)
+}
+
+func (h *reportHandler) FindByID(c *gin.Context) {
+	rawID := c.Param("id")
+	if rawID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id is required"})
+		return
+	}
+	reportID, err := uuid.Parse(rawID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid ID format"})
+		return
+	}
+	report, err := h.repo.FindByID(c.Request.Context(), reportID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, report)
 }
