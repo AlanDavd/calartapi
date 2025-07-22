@@ -16,10 +16,10 @@ type reportService struct {
 	reportRepo ports.ReportRepository
 	dogRepo    ports.DogRepository
 	userRepo   ports.UserRepository
-	notifier   ports.AlertNotifier
+	notifier   NotifierManager
 }
 
-func NewReportService(reportRepo ports.ReportRepository, dogRepo ports.DogRepository, userRepo ports.UserRepository, notifier ports.AlertNotifier) *reportService {
+func NewReportService(reportRepo ports.ReportRepository, dogRepo ports.DogRepository, userRepo ports.UserRepository, notifier NotifierManager) *reportService {
 	return &reportService{
 		reportRepo: reportRepo,
 		dogRepo:    dogRepo,
@@ -37,11 +37,14 @@ func (s *reportService) RegisterReport(ctx context.Context, report *domain.Repor
 	if err != nil {
 		return err
 	}
-	users, _ := s.userRepo.FindNearby(ctx, loc.Lat, loc.Lon, 5000)
+	users, err := s.userRepo.FindNearby(ctx, loc.Lat, loc.Lon, 5000)
+	if err != nil {
+		return err
+	}
 	for _, user := range users {
 		dist := domain.Haversine(loc, domain.Location{Lat: user.Latitude, Lon: user.Longitude})
 		if dist <= user.RadiusKm {
-			s.notifier.Notify(ctx, &user, createdReport)
+			s.notifier.Report(ctx, &user, createdReport)
 		}
 	}
 	return nil

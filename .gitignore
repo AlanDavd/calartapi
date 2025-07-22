@@ -12,3 +12,6 @@
 
 # Docker
 /db_data/ 
+
+# Ignore media directory for uploaded files
+media/ 

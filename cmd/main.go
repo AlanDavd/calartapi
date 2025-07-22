@@ -49,12 +49,12 @@ func main() {
 	emailNotifier := application.NewEmailNotifier(nil) // TODO: Provide AlertRepository's Email implementation
 	_ = emailNotifier
 	dummyNotifier := application.NewDummyNotifier() // TODO: Provide dummy implementation
+	_ = dummyNotifier
 
 	broker := handlers.NewSSEBroker()
 	inAppNotifier := application.NewInAppNotifier(reportRepo, broker)
 
 	multiNotifier := application.NewMultiChannelNotifier(config.Env(), []ports.AlertNotifier{
-		dummyNotifier,
 		inAppNotifier,
 	})
 	reportService := application.NewReportService(reportRepo, dogRepo, userRepo, multiNotifier)
@@ -91,7 +91,7 @@ func main() {
 	dogHandler.RegisterRoutes(router)
 	userHandler.RegisterRoutes(router)
 	reportHandler.RegisterRoutes(router)
-	router.GET("/alerts/stream", broker.SSEAlertsHandler)
+	router.GET("/alerts/stream/:id", broker.SSEAlertsHandler)
 
 	server := &http.Server{
 		Addr:              config.ServerAddress(),

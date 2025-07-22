@@ -11,34 +11,42 @@ import (
 )
 
 type SSEBroker struct {
-	clients map[chan domain.Alert]struct{}
+	clients map[string]map[chan domain.Alert]struct{} // userID -> set of channels
 	mu      sync.Mutex
 }
 
 func NewSSEBroker() *SSEBroker {
 	return &SSEBroker{
-		clients: make(map[chan domain.Alert]struct{}),
+		clients: make(map[string]map[chan domain.Alert]struct{}),
 	}
 }
 
-func (b *SSEBroker) Subscribe() chan domain.Alert {
+func (b *SSEBroker) Subscribe(userID string) chan domain.Alert {
 	ch := make(chan domain.Alert, 1)
 	b.mu.Lock()
-	b.clients[ch] = struct{}{}
+	if b.clients[userID] == nil {
+		b.clients[userID] = make(map[chan domain.Alert]struct{})
+	}
+	b.clients[userID][ch] = struct{}{}
 	b.mu.Unlock()
 	return ch
 }
 
-func (b *SSEBroker) Unsubscribe(ch chan domain.Alert) {
+func (b *SSEBroker) Unsubscribe(userID string, ch chan domain.Alert) {
 	b.mu.Lock()
-	delete(b.clients, ch)
+	if b.clients[userID] != nil {
+		delete(b.clients[userID], ch)
+		if len(b.clients[userID]) == 0 {
+			delete(b.clients, userID)
+		}
+	}
 	close(ch)
 	b.mu.Unlock()
 }
 
 func (b *SSEBroker) Publish(alert domain.Alert) {
 	b.mu.Lock()
-	for ch := range b.clients {
+	for ch := range b.clients[alert.UserID.String()] {
 		select {
 		case ch <- alert:
 		default:
@@ -49,6 +57,11 @@ func (b *SSEBroker) Publish(alert domain.Alert) {
 
 // SSEAlertsHandler implements the SSE endpoint
 func (b *SSEBroker) SSEAlertsHandler(c *gin.Context) {
+	userID := c.Param("id") // Replace with real auth in production!
+	if userID == "" {
+		c.String(http.StatusBadRequest, "Missing user_id")
+		return
+	}
 	flusher, ok := c.Writer.(http.Flusher)
 	if !ok {
 		c.String(http.StatusInternalServerError, "Streaming unsupported")
@@ -61,8 +74,8 @@ func (b *SSEBroker) SSEAlertsHandler(c *gin.Context) {
 	c.Writer.Header().Set("Access-Control-Allow-Origin", "http://localhost:3000")
 	c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
 
-	alertCh := b.Subscribe()
-	defer b.Unsubscribe(alertCh)
+	alertCh := b.Subscribe(userID)
+	defer b.Unsubscribe(userID, alertCh)
 
 	notify := c.Writer.CloseNotify()
 	for {
